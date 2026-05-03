@@ -291,11 +291,83 @@ web:
     dashboard: Dashboard
     device_list: Device List
     device_management: Device Management
+    admin_pending: Pending Clients
+    admin_list: Administrators
     login_page: Login Page
     settings: Settings
     logout: Logout
     language: Language
     change_password: Change Password
+
+  admin:
+    bind:
+      title: Bind Administrator
+      subtitle: Scan the QR below with the EasyTier app, or enter credentials to bind here
+      form_hint: "Alternatively, set admin credentials directly in the browser:"
+      username: Admin username
+      password: Admin password
+      submit: Create administrator
+      scheme_url: "easytier:// URL"
+      qr_alt: "Admin bind QR"
+      token_required: Bind token missing
+      bound_success: Administrator bound
+      bind_failed: Bind failed
+      fetch_failed: Failed to fetch bind status
+      loading: Loading...
+      no_token: Server has no active bind token
+      copied: URL copied
+    pending:
+      title: Pending clients
+      empty: No client in this state
+      hostname: Hostname
+      os: OS
+      version: Version
+      token: Token
+      status: Status
+      expires_at: Expires at
+      created_at: First seen
+      actions: Actions
+      approve: Approve
+      reject: Reject
+      revoke: Revoke
+      re_approve: Re-approve
+      forever: Never
+      1_hour: 1 hour
+      1_day: 1 day
+      7_days: 7 days
+      30_days: 30 days
+      expires_in: Expire after
+      approve_hint: Approve this client and optionally limit how long it stays in the network.
+      target: Target
+      cancel: Cancel
+      confirm_approve: Approve
+      approved: Approved
+      rejected: Rejected
+      approve_failed: Approval failed
+      revoke_confirm: Revoke approval for this client? It will stop receiving network configuration on its next heartbeat.
+      status_pending: Pending
+      status_approved: Approved
+      status_rejected: Rejected
+      status_expired: Expired
+      status_all: All
+    admins:
+      title: Administrators
+      invite: Invite administrator
+      empty: No administrators bound yet
+      username: Username
+      bound_by: Invited by
+      first_admin: First admin
+      bound_at: Bound at
+      actions: Actions
+      revoke: Revoke
+      max_uses: Max uses
+      expires_hours: Expires (hours)
+      expires_hours_hint: Empty / 0 = never expires
+      generate: Generate link
+      invite_failed: Invite generation failed
+      revoke_confirm: "Revoke administrator '{name}'?"
+      revoke_failed: Revoke failed
+      load_failed: Failed to load admin list
 
   device:
     list: Device List
@@ -429,6 +501,7 @@ config-server:
   connecting: ": Connecting..."
   unknown: ""
   update_service_confirm: The service will be restarted to apply changes, do you want to continue?
+  paste_scheme_url: Paste easytier:// URL / scan QR
 
 client:
   not_running: Unable to connect to remote client.

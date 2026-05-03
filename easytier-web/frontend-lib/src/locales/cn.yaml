@@ -291,11 +291,83 @@ web:
     dashboard: 仪表盘
     device_list: 设备列表
     device_management: 设备管理
+    admin_pending: 待审批
+    admin_list: 管理员
     login_page: 登录页面
     settings: 设置
     logout: 退出登录
     language: 语言
     change_password: 修改密码
+
+  admin:
+    bind:
+      title: 绑定管理员
+      subtitle: 用 EasyTier 应用扫描下方二维码，或直接在此填入凭据完成绑定
+      form_hint: "也可以直接在浏览器中设置管理员凭据："
+      username: 管理员用户名
+      password: 管理员密码
+      submit: 创建管理员
+      scheme_url: "easytier:// 链接"
+      qr_alt: "管理员绑定二维码"
+      token_required: 缺少绑定令牌
+      bound_success: 管理员绑定成功
+      bind_failed: 绑定失败
+      fetch_failed: 获取绑定状态失败
+      loading: 加载中...
+      no_token: 当前无可用的绑定令牌
+      copied: 链接已复制
+    pending:
+      title: 待审批客户端
+      empty: 当前状态下没有客户端
+      hostname: 主机名
+      os: 系统
+      version: 版本
+      token: 令牌
+      status: 状态
+      expires_at: 到期时间
+      created_at: 首次出现
+      actions: 操作
+      approve: 批准
+      reject: 拒绝
+      revoke: 撤销
+      re_approve: 重新批准
+      forever: 永久
+      1_hour: 1 小时
+      1_day: 1 天
+      7_days: 7 天
+      30_days: 30 天
+      expires_in: 有效期
+      approve_hint: 批准该客户端加入组网，可选设置有效期限。
+      target: 目标
+      cancel: 取消
+      confirm_approve: 批准
+      approved: 已批准
+      rejected: 已拒绝
+      approve_failed: 批准失败
+      revoke_confirm: 撤销该客户端的授权？下次心跳时将停止下发网络配置。
+      status_pending: 待审批
+      status_approved: 已批准
+      status_rejected: 已拒绝
+      status_expired: 已过期
+      status_all: 全部
+    admins:
+      title: 管理员
+      invite: 邀请管理员
+      empty: 尚未绑定任何管理员
+      username: 用户名
+      bound_by: 邀请人
+      first_admin: 首任管理员
+      bound_at: 绑定时间
+      actions: 操作
+      revoke: 移除
+      max_uses: 最大使用次数
+      expires_hours: 有效期（小时）
+      expires_hours_hint: 留空或 0 = 永不过期
+      generate: 生成链接
+      invite_failed: 生成邀请失败
+      revoke_confirm: "确认移除管理员 '{name}'？"
+      revoke_failed: 移除失败
+      load_failed: 加载管理员列表失败
 
   device:
     list: 设备列表
@@ -429,6 +501,7 @@ config-server:
   connecting: ": 连接中..."
   unknown: ""
   update_service_confirm: 将重启服务以应用更改，是否继续？
+  paste_scheme_url: 粘贴 easytier:// 链接 / 扫码导入
 
 client:
   not_running: 无法连接至远程客户端
