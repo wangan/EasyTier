@@ -16,6 +16,7 @@ import { useToast, useConfirm } from 'primevue'
 import { loadMode, saveMode, WebClientConfig, type Mode } from '~/composables/mode'
 import { saveLastNetworkInstanceId, loadLastNetworkInstanceId } from '~/composables/config'
 import ModeSwitcher from '~/components/ModeSwitcher.vue'
+import OneClickImportDialog from '~/components/OneClickImportDialog.vue'
 import { getEasytierVersion, getServiceStatus } from '~/composables/backend'
 
 const { t, locale } = useI18n()
@@ -29,6 +30,39 @@ const manualDisconnect = ref(false)
 
 const configServerDialogVisible = ref(false)
 const configServerConnected = ref(false)
+const oneClickImportVisible = ref(false)
+const oneClickImportInitial = ref<string>('')
+
+function openOneClickImport(initial?: string) {
+  oneClickImportInitial.value = initial ?? ''
+  oneClickImportVisible.value = true
+}
+
+function onOneClickApplyJoin(configServerUrl: string) {
+  // If we're in a web-client-capable mode, patch the config server URL.
+  if ((editingMode.value as WebClientConfig).config_server_url !== undefined || editingMode.value.mode === 'normal') {
+    (editingMode.value as WebClientConfig).config_server_url = configServerUrl
+    configServerDialogVisible.value = true
+  }
+  else {
+    // Fall back to current-mode write.
+    (currentMode.value as WebClientConfig).config_server_url = configServerUrl
+  }
+}
+
+// Listen for OS-level `easytier://` deep links (dispatched from main.ts).
+if (typeof window !== 'undefined') {
+  window.addEventListener('easytier-deep-link', ((ev: Event) => {
+    const url = (ev as CustomEvent).detail as string
+    openOneClickImport(url)
+  }) as EventListener)
+  // Consume any URL queued before this page mounted.
+  const queued = sessionStorage.getItem('pending_easytier_url')
+  if (queued) {
+    sessionStorage.removeItem('pending_easytier_url')
+    openOneClickImport(queued)
+  }
+}
 
 async function openModeDialog() {
   editingMode.value = JSON.parse(JSON.stringify(loadMode()))
@@ -459,6 +493,8 @@ const configServerConnectionStatus = computed(() => {
         <InputText id="config-server-address" v-model="(editingMode as WebClientConfig).config_server_url"
           :placeholder="t('config-server.address_placeholder')" />
         <small class="p-text-secondary whitespace-pre-wrap">{{ t('config-server.description') }}</small>
+        <Button :label="t('config-server.paste_scheme_url')" icon="pi pi-link" severity="secondary" outlined
+          @click="openOneClickImport()" />
       </div>
       <template #footer>
         <Button :label="t('web.common.cancel')" icon="pi pi-times" @click="configServerDialogVisible = false" text />
@@ -466,6 +502,9 @@ const configServerConnectionStatus = computed(() => {
           :loading="isModeSaving" />
       </template>
     </Dialog>
+
+    <OneClickImportDialog v-model:visible="oneClickImportVisible" :initial-url="oneClickImportInitial"
+      @apply-join="onOneClickApplyJoin" />
 
     <Menu ref="log_menu" :model="log_menu_items_popup" :popup="true" />
 
