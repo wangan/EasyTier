@@ -1,3 +1,6 @@
+mod admin;
+#[cfg(test)]
+mod admin_tests;
 mod auth;
 pub(crate) mod captcha;
 mod network;
@@ -274,6 +277,7 @@ impl RestfulServer {
             .merge(rpc::router())
             .route_layer(login_required!(Backend))
             .merge(auth::router().layer(Extension(self.feature_flags.clone())))
+            .merge(admin::router())
             .merge(oidc::router())
             .with_state(self.client_mgr.clone())
             .route(
