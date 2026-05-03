@@ -22,6 +22,15 @@
   "plugins": {
     "shell": {
       "open": "^.+"
+    },
+    "deep-link": {
+      "mobile": [
+        { "host": "bind-admin", "pathPrefix": [ "/" ] },
+        { "host": "join", "pathPrefix": [ "/" ] }
+      ],
+      "desktop": {
+        "schemes": ["easytier"]
+      }
     }
   },
   "app": {

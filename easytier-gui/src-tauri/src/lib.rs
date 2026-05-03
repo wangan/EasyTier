@@ -1318,6 +1318,7 @@ pub fn run_gui() -> std::process::ExitCode {
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_vpnservice::init());
 
     let app = builder
