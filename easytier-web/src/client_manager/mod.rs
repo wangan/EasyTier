@@ -1,3 +1,4 @@
+pub mod pending;
 pub mod session;
 pub mod storage;
 
@@ -79,6 +80,20 @@ impl ClientManager {
             loop {
                 tokio::time::sleep(std::time::Duration::from_secs(15)).await;
                 sessions.retain(|_, session| session.is_running());
+            }
+        });
+
+        // Periodically flip approved+expired pending_clients rows to `expired`
+        // so offline-expired clients don't silently "come back" when they next
+        // heartbeat (the heartbeat path checks too, but this covers the case
+        // where admins are reviewing while a client is offline).
+        let sweep_orm = db.orm_db().clone();
+        tasks.spawn(async move {
+            loop {
+                tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+                if let Err(err) = pending::sweep_expired(&sweep_orm).await {
+                    tracing::warn!(?err, "pending_clients expiry sweep failed");
+                }
             }
         });
         ClientManager {

@@ -22,6 +22,7 @@ use easytier::{
 };
 use tokio::sync::{RwLock, broadcast};
 
+use super::pending::{self, HeartbeatSnapshot};
 use super::storage::{Storage, StorageToken, WeakRefStorage};
 use crate::FeatureFlags;
 use crate::webhook::SharedWebhookConfig;
@@ -289,19 +290,79 @@ impl SessionRpcService {
                         req.user_token
                     )
                 })? {
-                Some(id) => id,
-                None if data.feature_flags.allow_auto_create_user => storage
-                    .auto_create_user(&req.user_token)
-                    .await
-                    .with_context(|| format!("Failed to auto-create user: {:?}", req.user_token))?,
-                None => {
-                    return Err(
-                        anyhow::anyhow!("User not found by token: {:?}", req.user_token).into(),
-                    );
-                }
+                Some(id) => Some(id),
+                None if data.feature_flags.allow_auto_create_user => Some(
+                    storage
+                        .auto_create_user(&req.user_token)
+                        .await
+                        .with_context(|| {
+                            format!("Failed to auto-create user: {:?}", req.user_token)
+                        })?,
+                ),
+                None => None,
+            };
+
+            // Unknown token — record as pending so admins can see the client
+            // and approve it later. Returning Ok keeps old clients from
+            // throwing errors during the wait period.
+            let machine_id_str = machine_id.to_string();
+            let client_url_str = data.client_url.as_str().to_string();
+            let snap_hostname = if req.hostname.is_empty() { None } else { Some(req.hostname.as_str()) };
+            let snap_os = req.device_os.as_ref().map(|o| o.os_type.as_str());
+            let snap_version = if req.easytier_version.is_empty() { None } else { Some(req.easytier_version.as_str()) };
+
+            let Some(user_id) = user_id else {
+                let _ = pending::record_unknown_token(
+                    storage.db().orm_db(),
+                    HeartbeatSnapshot {
+                        machine_id: &machine_id_str,
+                        user_token: &req.user_token,
+                        hostname: snap_hostname,
+                        device_os: snap_os,
+                        easytier_version: snap_version,
+                        client_url: Some(&client_url_str),
+                    },
+                )
+                .await
+                .map_err(|e| anyhow::anyhow!("pending_clients upsert failed: {e:?}"))?;
+                return Ok(HeartbeatResponse {});
             };
             (user_id, Vec::new(), String::new(), false, None)
         };
+
+        // Gate: ask the approval table whether this client is cleared to
+        // receive network configs. Grandfathered rows (legacy clusters
+        // pre-upgrade) are back-filled transparently inside the helper.
+        // Non-approved clients still have their heartbeat tracked on the
+        // session (so admins see them); we just skip the dispatch notifier
+        // at the end of this function.
+        let machine_id_str = machine_id.to_string();
+        let client_url_str = data.client_url.as_str().to_string();
+        let snap_hostname = if req.hostname.is_empty() { None } else { Some(req.hostname.as_str()) };
+        let snap_os = req.device_os.as_ref().map(|o| o.os_type.as_str());
+        let snap_version = if req.easytier_version.is_empty() { None } else { Some(req.easytier_version.as_str()) };
+        let gate = pending::reconcile_known_user(
+            storage.db().orm_db(),
+            HeartbeatSnapshot {
+                machine_id: &machine_id_str,
+                user_token: &req.user_token,
+                hostname: snap_hostname,
+                device_os: snap_os,
+                easytier_version: snap_version,
+                client_url: Some(&client_url_str),
+            },
+        )
+        .await
+        .map_err(|e| anyhow::anyhow!("pending_clients reconcile failed: {e:?}"))?;
+        let approved = gate.is_approved();
+        if !approved {
+            tracing::debug!(
+                ?gate,
+                ?machine_id,
+                token = %req.user_token,
+                "heartbeat gated by admin approval; skipping dispatch",
+            );
+        }
 
         if webhook_validated
             && data.applied_config_revision.as_deref() != Some(webhook_config_revision.as_str())
@@ -357,7 +418,13 @@ impl SessionRpcService {
             report_time.timestamp(),
         );
 
-        let _ = data.notifier.send(req);
+        // Only approved clients get the notifier event that triggers
+        // RunNetworkInstance dispatch in `run_network_on_start`. Pending
+        // clients still have their session state tracked above so admins
+        // can see them via the approval REST endpoints.
+        if approved {
+            let _ = data.notifier.send(req);
+        }
         Ok(HeartbeatResponse {})
     }
 }
