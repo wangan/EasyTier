@@ -194,6 +194,126 @@ export class ApiClient {
     public get_remote_client(machine_id: string): Api.RemoteClient {
         return new WebRemoteClient(machine_id, this.client);
     }
+
+    // -----------------------------------------------------------------
+    // Admin: binding + approval workflow
+    // -----------------------------------------------------------------
+
+    public async admin_bind_status(): Promise<BindStatusResponse> {
+        return await this.client.get<any, BindStatusResponse>('/admin/bind-status');
+    }
+
+    public async admin_bind(data: BindAdminRequest): Promise<{ user_id: number; username: string }> {
+        const payload: BindAdminRequest = { ...data, password: Md5.hashStr(data.password) };
+        return await this.client.post<any, any>('/admin/bind', payload);
+    }
+
+    public async admin_list_admins(): Promise<AdminItem[]> {
+        return await this.client.get<any, AdminItem[]>('/admin/admins');
+    }
+
+    public async admin_revoke_admin(user_id: number): Promise<void> {
+        await this.client.post(`/admin/admins/${user_id}/revoke`);
+    }
+
+    public async admin_invite_admin(data: InviteAdminRequest): Promise<InviteAdminResponse> {
+        return await this.client.post<any, InviteAdminResponse>('/admin/invite-admin', data);
+    }
+
+    public async admin_revoke_bind_token(id: number): Promise<void> {
+        await this.client.post(`/admin/bind-tokens/${id}/revoke`);
+    }
+
+    public async admin_list_pending(status?: string): Promise<PendingClientItem[]> {
+        const query = status ? `?status=${encodeURIComponent(status)}` : '';
+        return await this.client.get<any, PendingClientItem[]>(`/admin/pending-clients${query}`);
+    }
+
+    public async admin_approve_pending(id: number, opts?: ApproveRequest): Promise<void> {
+        await this.client.post(`/admin/pending-clients/${id}/approve`, opts ?? {});
+    }
+
+    public async admin_extend_pending(id: number, opts: ApproveRequest): Promise<void> {
+        await this.client.post(`/admin/pending-clients/${id}/extend`, opts);
+    }
+
+    public async admin_reject_pending(id: number): Promise<void> {
+        await this.client.post(`/admin/pending-clients/${id}/reject`);
+    }
+
+    public async admin_revoke_approval(id: number): Promise<void> {
+        await this.client.post(`/admin/pending-clients/${id}/revoke`);
+    }
+
+    public async admin_delete_pending(id: number): Promise<void> {
+        await this.client.delete(`/admin/pending-clients/${id}`);
+    }
+
+    public async admin_create_join_url(label?: string): Promise<JoinUrlResponse> {
+        return await this.client.post<any, JoinUrlResponse>('/admin/join-urls', label ? { label } : {});
+    }
+}
+
+// -----------------------------------------------------------------
+// Admin DTOs
+// -----------------------------------------------------------------
+
+export interface BindStatusResponse {
+    has_any_admin: boolean;
+    first_bind_token: string | null;
+}
+
+export interface BindAdminRequest {
+    username: string;
+    password: string;
+    bind_token: string;
+}
+
+export interface AdminItem {
+    user_id: number;
+    username: string;
+    bound_by_user_id: number | null;
+    bound_by_username: string | null;
+    bound_at: string;
+}
+
+export interface InviteAdminRequest {
+    max_uses?: number;
+    expires_in_seconds?: number;
+}
+
+export interface InviteAdminResponse {
+    id: number;
+    token: string;
+}
+
+export interface PendingClientItem {
+    id: number;
+    machine_id: string;
+    user_token: string;
+    hostname: string | null;
+    device_os: string | null;
+    easytier_version: string | null;
+    client_url: string | null;
+    status: string;
+    approved_by_user_id: number | null;
+    approved_by_username: string | null;
+    approved_at: string | null;
+    expires_at: string | null;
+    note: string | null;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface ApproveRequest {
+    expires_at?: string;
+    expires_in_seconds?: number;
+    note?: string;
+}
+
+export interface JoinUrlResponse {
+    user_token: string;
+    username: string;
 }
 
 class WebRemoteClient implements Api.RemoteClient {
