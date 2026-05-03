@@ -2,8 +2,11 @@
 
 pub mod prelude;
 
+pub mod admin_bind_tokens;
+pub mod admin_bindings;
 pub mod groups;
 pub mod groups_permissions;
+pub mod pending_clients;
 pub mod permissions;
 pub mod tower_sessions;
 pub mod user_running_network_configs;
