@@ -3,6 +3,11 @@ import type { Locale } from 'vue-i18n'
 
 import EnLocale from '../locales/en.yaml'
 import CnLocale from '../locales/cn.yaml'
+// Admin onboarding strings live in their own files so the main locale
+// files stay close to upstream — this reduces the conflict surface
+// every time upstream adds new top-level/nested keys.
+import EnAdmin from '../locales/admin.en.yaml'
+import CnAdmin from '../locales/admin.cn.yaml'
 
 // Import i18n resources
 // https://vitejs.dev/guide/features.html#glob-import
@@ -13,9 +18,31 @@ export const i18n = createI18n({
   messages: {},
 })
 
+// Recursive deep merge — needed because the auxiliary locale files
+// (admin / policy / ...) may add keys *inside* upstream's nested
+// namespaces (e.g. `web.main.admin_pending`), not just at the top
+// level. A shallow spread would clobber the entire parent.
+function deepMerge(target: any, source: any): any {
+  if (!source) return target
+  for (const key of Object.keys(source)) {
+    const srcVal = (source as any)[key]
+    if (
+      srcVal !== null
+      && typeof srcVal === 'object'
+      && !Array.isArray(srcVal)
+    ) {
+      target[key] = deepMerge(target[key] ?? {}, srcVal)
+    }
+    else {
+      target[key] = srcVal
+    }
+  }
+  return target
+}
+
 const localesMap = {
-  "en": EnLocale,
-  "cn": CnLocale,
+  "en": deepMerge(deepMerge({}, EnLocale), EnAdmin),
+  "cn": deepMerge(deepMerge({}, CnLocale), CnAdmin),
 } as Record<string, any>
 
 export const availableLocales = Object.keys(localesMap)
