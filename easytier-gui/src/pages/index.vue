@@ -9,6 +9,7 @@ import { exit } from '@tauri-apps/plugin-process'
 import { I18nUtils, RemoteManagement, Utils } from "easytier-frontend-lib"
 import type { MenuItem } from 'primevue/menuitem'
 import { useTray } from '~/composables/tray'
+import { useOneClickImport } from '~/composables/one_click_import'
 import { initMobileVpnService } from '~/composables/mobile_vpn'
 import { GUIRemoteClient } from '~/modules/api'
 
@@ -30,39 +31,12 @@ const manualDisconnect = ref(false)
 
 const configServerDialogVisible = ref(false)
 const configServerConnected = ref(false)
-const oneClickImportVisible = ref(false)
-const oneClickImportInitial = ref<string>('')
-
-function openOneClickImport(initial?: string) {
-  oneClickImportInitial.value = initial ?? ''
-  oneClickImportVisible.value = true
-}
-
-function onOneClickApplyJoin(configServerUrl: string) {
-  // If we're in a web-client-capable mode, patch the config server URL.
-  if ((editingMode.value as WebClientConfig).config_server_url !== undefined || editingMode.value.mode === 'normal') {
-    (editingMode.value as WebClientConfig).config_server_url = configServerUrl
-    configServerDialogVisible.value = true
-  }
-  else {
-    // Fall back to current-mode write.
-    (currentMode.value as WebClientConfig).config_server_url = configServerUrl
-  }
-}
-
-// Listen for OS-level `easytier://` deep links (dispatched from main.ts).
-if (typeof window !== 'undefined') {
-  window.addEventListener('easytier-deep-link', ((ev: Event) => {
-    const url = (ev as CustomEvent).detail as string
-    openOneClickImport(url)
-  }) as EventListener)
-  // Consume any URL queued before this page mounted.
-  const queued = sessionStorage.getItem('pending_easytier_url')
-  if (queued) {
-    sessionStorage.removeItem('pending_easytier_url')
-    openOneClickImport(queued)
-  }
-}
+const {
+  visible: oneClickImportVisible,
+  initial: oneClickImportInitial,
+  open: openOneClickImport,
+  onApplyJoin: onOneClickApplyJoin,
+} = useOneClickImport(editingMode, currentMode, () => { configServerDialogVisible.value = true })
 
 async function openModeDialog() {
   editingMode.value = JSON.parse(JSON.stringify(loadMode()))
