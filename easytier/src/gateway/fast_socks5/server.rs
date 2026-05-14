@@ -726,6 +726,24 @@ async fn handle_udp_request(inbound: &UdpSocket, outbound: &UdpSocket) -> Result
         }
 
         debug!("Server forward to packet to {}", target_addr);
+
+        // Resolve DOMAIN-shape targets to a SocketAddr before
+        // forwarding. The policy router intentionally keeps the
+        // hostname intact all the way from the ingress (fake-IP →
+        // reverse lookup → ATYP=DOMAIN in the SOCKS5 frame); the
+        // egress is the right place to do DNS so the result reflects
+        // *this* host's resolver, not the client's poisoned upstream.
+        // Without this branch the immediately-following
+        // `to_socket_addrs()` call hard-errors with
+        // "Domain name has to be explicitly resolved" on every
+        // ATYP=DOMAIN frame.
+        let target_addr = match &target_addr {
+            crate::gateway::fast_socks5::util::target_addr::TargetAddr::Domain(_, _) => {
+                target_addr.resolve_dns().await?
+            }
+            _ => target_addr,
+        };
+
         let mut target_addr = target_addr
             .to_socket_addrs()?
             .next()
